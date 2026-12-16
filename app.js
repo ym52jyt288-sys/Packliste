@@ -526,6 +526,10 @@ function eintragen(text, vorschlag = null) {
   const r = aktuelleReise();
   if (!r) return;
   const teile = vorschlag ? [{ name: vorschlag.name, menge: vorschlag.menge || null, notiz: vorschlag.notiz || '' }] : zerlegeEingabe(text);
+  trageTeileEin(r, teile);
+}
+
+function trageTeileEin(r, teile) {
   if (!teile.length) return;
   const person = zielPerson(r);
   const abschnitt = ansichtArt(r) === 'abschnitte' && abschnittVon(r, UI.abschnitt[r.id]) ? UI.abschnitt[r.id] : null;
@@ -1121,26 +1125,71 @@ async function neueAufgabe(r) {
   render();
 }
 
-const AKTIVITAETEN = {
-  Fahrradfahren: ['Fahrradhelm', 'Fahrradhandschuhe', 'Fahrradtrikot'],
-  Wandern: ['Wanderschuhe', 'Wanderstöcke', 'Trinkflasche', 'Tagesrucksack'],
-  Schwimmen: ['Badekleidung', 'Schwimmbrille', 'Badetuch'],
-  Camping: ['Zelt', 'Schlafsack', 'Isomatte', 'Stirnlampe'],
-};
+function bearbeiteAktivitaet(aktivitaet, aktualisieren) {
+  const b = oeffneBlatt(`${blattKopf(aktivitaet ? 'Aktivität bearbeiten' : 'Neue Aktivität', { rechts: 'Speichern', rechtsId: 'aktivSpeichern' })}
+    <label class="feld"><span>Name</span><input id="aktivName" placeholder="z. B. Paddeln" value="${esc(aktivitaet?.name || '')}"></label>
+    <label class="feld"><span>Ausrüstung · eine Sache pro Zeile</span><textarea rows="6" id="aktivSachen" placeholder="Paddel&#10;Schwimmweste">${esc(aktivitaet?.sachen.join('\n') || '')}</textarea></label>
+    <p class="unter-titel" id="aktivFehler" role="status"></p>
+    ${aktivitaet ? '<button type="button" class="zeile-wahl" id="aktivLoeschen">Aktivität löschen</button>' : ''}`);
+  const name = $('#aktivName', b), feld = $('#aktivSachen', b), ok = $('#aktivSpeichern', b);
+  const sachen = () => {
+    const gesehen = new Set();
+    return feld.value.split(/\r?\n/).map(s => s.trim()).filter(s => {
+      const key = kompakt(s) || s;
+      if (!s || gesehen.has(key)) return false;
+      gesehen.add(key);
+      return true;
+    });
+  };
+  const pruefen = () => {
+    const doppelt = S.aktivitaeten.some(a => a !== aktivitaet && a.name.toLocaleLowerCase('de') === name.value.trim().toLocaleLowerCase('de'));
+    $('#aktivFehler', b).textContent = doppelt ? 'Eine Aktivität mit diesem Namen gibt es schon.' : '';
+    ok.disabled = doppelt || !name.value.trim() || !sachen().length;
+  };
+  const fertig = () => {
+    sichere('aktivitaeten', S.aktivitaeten);
+    aktualisieren();
+    schliesseBlatt(b);
+  };
+  b.addEventListener('input', pruefen);
+  pruefen();
+  ok.onclick = () => {
+    if (b._zu || ok.disabled) return;
+    const werte = { name: name.value.trim(), sachen: sachen() };
+    if (aktivitaet) Object.assign(aktivitaet, werte);
+    else S.aktivitaeten.push({ id: uid(), ...werte });
+    fertig();
+  };
+  if (aktivitaet) $('#aktivLoeschen', b).onclick = () => {
+    if (!confirm(`Aktivität „${aktivitaet.name}“ löschen?`)) return;
+    S.aktivitaeten = S.aktivitaeten.filter(a => a !== aktivitaet);
+    fertig();
+  };
+}
 
 function oeffneAktivitaeten(r) {
-  const b = oeffneBlatt(`${blattKopf('Aktivität wählen')}${Object.entries(AKTIVITAETEN).map(([name, sachen]) =>
-    `<button type="button" class="zeile-wahl" data-aktivitaet="${esc(name)}"><span class="zw-text">${esc(name)}<small>${esc(sachen.join(', '))}</small></span></button>`).join('')}`);
+  const b = oeffneBlatt('');
+  const aktualisieren = () => {
+    $('.blatt', b).innerHTML = blattKopf('Aktivität wählen') + S.aktivitaeten.map(a =>
+      `<div class="aktiv-zeile"><button type="button" class="zeile-wahl" data-aktivitaet="${esc(a.id)}"><span class="zw-text">${esc(a.name)}<small>${esc(a.sachen.join(', '))}</small></span></button>
+      <button type="button" class="icon-btn" data-bearbeiten="${esc(a.id)}" aria-label="${esc(a.name)} bearbeiten">${ICON.bearbeiten}</button></div>`).join('')
+      + '<div class="knopfreihe"><button type="button" class="knopf zweit" data-neu>+ Neue Aktivität</button></div>';
+  };
+  aktualisieren();
   b.addEventListener('click', e => {
-    const name = e.target.closest('[data-aktivitaet]')?.dataset.aktivitaet;
-    if (!name || b._zu) return;
+    const taste = e.target.closest('button');
+    if (!taste || b._zu) return;
+    if (taste.hasAttribute('data-neu')) return bearbeiteAktivitaet(null, aktualisieren);
+    const a = S.aktivitaeten.find(a => a.id === (taste.dataset.bearbeiten || taste.dataset.aktivitaet));
+    if (!a) return;
+    if (taste.dataset.bearbeiten) return bearbeiteAktivitaet(a, aktualisieren);
     const person = zielPerson(r);
-    const fehlt = item => !r.sachen.some(s => s.person === person && kompakt(s.name) === kompakt(item));
-    const kandidaten = AKTIVITAETEN[name].filter(fehlt).map(item => ({ name: item, key: norm(item), verlauf: [] }));
+    const fehlt = item => !r.sachen.some(s => s.person === person && (kompakt(s.name) || s.name) === (kompakt(item) || item));
+    const kandidaten = a.sachen.filter(fehlt).map(item => ({ name: item, key: norm(item) || item, verlauf: [] }));
     if (!kandidaten.length) return zeigeToast('Alle Vorschläge stehen schon auf der Packliste');
-    oeffneUebernahme(kandidaten, { titel: name, knopf: 'Hinzufügen', fertig: auswahl => {
+    oeffneUebernahme(kandidaten, { titel: a.name, knopf: 'Hinzufügen', fertig: auswahl => {
       schliesseBlatt(b);
-      if (aktuelleReise() === r) eintragen(auswahl.map(k => k.name).join(', '));
+      if (aktuelleReise() === r) trageTeileEin(r, auswahl);
     } });
   });
 }

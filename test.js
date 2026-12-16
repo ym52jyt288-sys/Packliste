@@ -380,6 +380,32 @@ Ausrüstung-Wanderung
     eintragen('Kartenspiel');
     pruefe('Eintippen unter „Alle“: unverteilt', r.sachen.at(-1).person, null);
     $('[data-akt="aktivitaet"]').click();
+    $('[data-neu]').click();
+    $('#aktivName').value = 'Paddeln';
+    $('#aktivSachen').value = 'Paddel\nSchwimmweste\npaddel';
+    $('#aktivSachen').dispatchEvent(new Event('input', { bubbles: true }));
+    $('#aktivSpeichern').click();
+    const paddeln = S.aktivitaeten.at(-1);
+    pruefe('Aktivität anlegen, doppelte Ausrüstung weglassen', [paddeln.name, paddeln.sachen], ['Paddeln', ['Paddel', 'Schwimmweste']]);
+    await new Promise(ok => setTimeout(ok, 250));
+    $(`[data-bearbeiten="${paddeln.id}"]`).click();
+    $('#aktivName').value = 'Kanufahren';
+    $('#aktivSachen').value = 'Paddel, teilbar';
+    $('#aktivSachen').dispatchEvent(new Event('input', { bubbles: true }));
+    $('#aktivSpeichern').click();
+    pruefe('Bearbeitete Aktivität in Sicherung', sicherungsDaten().aktivitaeten.at(-1).name, 'Kanufahren');
+    $(`[data-aktivitaet="${paddeln.id}"]`).click();
+    $('#uFertig').click();
+    pruefe('Eigene Ausrüstung mit Komma übernehmen', r.sachen.at(-1).name, 'Paddel, teilbar');
+    await new Promise(ok => setTimeout(ok, 250));
+    $('[data-akt="aktivitaet"]').click();
+    $(`[data-bearbeiten="${paddeln.id}"]`).click();
+    const bestaetigen = window.confirm;
+    try {
+      window.confirm = () => true;
+      $('#aktivLoeschen').click();
+    } finally { window.confirm = bestaetigen; }
+    pruefe('Löschen entfernt nur die Vorlage', [S.aktivitaeten.includes(paddeln), r.sachen.at(-1).name], [false, 'Paddel, teilbar']);
     $('[data-aktivitaet="Fahrradfahren"]').click();
     $('[data-key="fahrradtrikot"]').click();
     $('#uFertig').click();

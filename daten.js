@@ -4,7 +4,7 @@
 'use strict';
 
 // Versionsnummer, unten in den Einstellungen sichtbar. Bei jeder Änderung erhöhen – zusammen mit VERSION in sw.js.
-const APP_VERSION = 4;
+const APP_VERSION = 5;
 
 /* ============================================================
    Hilfsfunktionen
@@ -49,7 +49,24 @@ const SAMMLUNGEN = ['info', 'personen', 'abschnitte', 'sachen', 'aufgaben'];
 const FARBEN = ['#2f6fb0', '#d0743c', '#2e9d6f', '#9b59b6', '#c94f6d', '#b8932a', '#3a9fb0', '#7a7f87'];
 const BEWERTUNGEN = { gebraucht: 'gebraucht', kaum: 'kaum gebraucht', nie: 'nie gebraucht' };
 
-const S = { ich: null, reisen: [], einstellungen: null, korrekturen: {} };
+const STANDARD_AKTIVITAETEN = {
+  Fahrradfahren: ['Fahrradhelm', 'Fahrradhandschuhe', 'Fahrradtrikot'],
+  Wandern: ['Wanderschuhe', 'Wanderstöcke', 'Trinkflasche', 'Tagesrucksack'],
+  Schwimmen: ['Badekleidung', 'Schwimmbrille', 'Badetuch'],
+  Camping: ['Zelt', 'Schlafsack', 'Isomatte', 'Stirnlampe'],
+};
+
+function standardAktivitaeten() {
+  return Object.entries(STANDARD_AKTIVITAETEN).map(([name, sachen]) => ({ id: name, name, sachen: [...sachen] }));
+}
+
+function gueltigeAktivitaeten(liste) {
+  return Array.isArray(liste) && liste.every(a => a && typeof a.id === 'string' && a.id &&
+    typeof a.name === 'string' && a.name.trim() && Array.isArray(a.sachen) && a.sachen.length &&
+    a.sachen.every(s => typeof s === 'string' && s.trim())) && new Set(liste.map(a => a.id)).size === liste.length;
+}
+
+const S = { aktivitaeten: standardAktivitaeten(), ich: null, reisen: [], einstellungen: null, korrekturen: {} };
 const REISEN = new Map();
 
 function standardEinstellungen() {
@@ -61,6 +78,8 @@ function ladeAlles() {
   S.reisen = lade('reisen', []).filter(e => e && e.id);
   S.einstellungen = { ...standardEinstellungen(), ...lade('einstellungen', {}) };
   S.einstellungen.kategorien = katReihenfolge(S.einstellungen.kategorien);
+  const aktivitaeten = lade('aktivitaeten', null);
+  S.aktivitaeten = gueltigeAktivitaeten(aktivitaeten) ? aktivitaeten : standardAktivitaeten();
   S.korrekturen = lade('korrekturen', {});
   REISEN.clear();
   for (const e of S.reisen) {
@@ -726,7 +745,7 @@ function bekanntePersonen() {
 function sicherungsDaten() {
   return {
     app: 'packliste', version: 1, exportiert: new Date().toISOString(), ich: { name: S.ich.name },
-    einstellungen: S.einstellungen, korrekturen: S.korrekturen,
+    aktivitaeten: S.aktivitaeten, einstellungen: S.einstellungen, korrekturen: S.korrekturen,
     reisen: S.reisen.map(e => { const r = REISEN.get(e.id); return r && { id: e.id, schluessel: e.schluessel || null, ich: e.ich || null,
       info: r.info, personen: r.personen, abschnitte: r.abschnitte, sachen: r.sachen, aufgaben: r.aufgaben }; }).filter(Boolean),
   };
@@ -735,6 +754,10 @@ function sicherungsDaten() {
 // Spielt eine Sicherung ein: Reisen werden hinzugefügt oder ersetzt (gleiche id). Rückgabe: Anzahl Reisen.
 function sicherungEinspielen(d) {
   if (!d || d.app !== 'packliste' || !Array.isArray(d.reisen)) throw new Error('Format');
+  if (gueltigeAktivitaeten(d.aktivitaeten)) {
+    S.aktivitaeten = kopie(d.aktivitaeten);
+    sichere('aktivitaeten', S.aktivitaeten);
+  }
   if (d.ich && d.ich.name && !S.ich.name) { S.ich.name = d.ich.name; sichereIch(); }
   if (d.korrekturen && typeof d.korrekturen === 'object') { S.korrekturen = { ...d.korrekturen, ...S.korrekturen }; sichere('korrekturen', S.korrekturen); }
   let n = 0;
