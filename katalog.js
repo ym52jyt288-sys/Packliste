@@ -45,7 +45,7 @@ const KATALOG = {
     Hose|Hosen|Jeans|Chino|Stoffhose|Leinenhose|lange Hose,
     bequeme Hose|Jogginghose|Jogginganzug|Sweatpants|Trainingshose|Freizeithose|Haushose,
     Wanderhose|Trekkinghose|Outdoorhose|Bergsteigerhose, Zip-Hose|Zipphose|Zip-Off-Hose|Zipoffhose|Zipp-Hose|Zip-Off,
-    Sporthose|Sporthosen|Sporthose kurz|kurze Hose|kurze Hosen|Shorts|Bermuda|Bermudas|Laufshorts|Radlerhose,
+    Fahrradtrikot|Radtrikot, Sporthose|Sporthosen|Sporthose kurz|kurze Hose|kurze Hosen|Shorts|Bermuda|Bermudas|Laufshorts|Radlerhose,
     Leggings|Leggins|Tights|Laufhose|Lauftights, Regenhose|Überhose|Hardshellhose, Skihose|Schneehose,
     Rock|Röcke|Kleid|Kleider|Sommerkleid|Abendkleid, Anzug|Sakko|Blazer|Krawatte|Fliege,
     Schlafanzug|Pyjama|Schlafhose|Schlafshirt|Nachthemd|Schlafsachen,

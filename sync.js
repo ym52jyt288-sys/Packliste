@@ -5,7 +5,7 @@
 
 const SYNC_URL_STANDARD = 'https://packliste-sync.56nr5tc89d.workers.dev';   // Worker-Adresse, siehe server/ANLEITUNG.md; zum Testen überschreibbar mit localStorage „pl.syncUrl“
 const SYNC_URL = (() => { try { return localStorage.getItem('pl.syncUrl') || SYNC_URL_STANDARD; } catch (e) { return SYNC_URL_STANDARD; } })().replace(/\/+$/, '');
-const SYNC_LISTEN = ['personen', 'abschnitte', 'sachen'];      // Arrays mit id; „info“ ist ein Objekt mit Feldern
+const SYNC_LISTEN = ['personen', 'abschnitte', 'sachen', 'aufgaben'];      // Arrays mit id; „info“ ist ein Objekt mit Feldern
 const SYNC_GRABSTEIN_TAGE = 60;
 const SYNCS = new Map();   // reiseId → { stand: { schluessel, version, serverHash, uhr, zuletzt }, doc, laeuft, nochmal, zeitgeber, fehler, online }
 
@@ -330,7 +330,7 @@ async function holeGeteilteReise(schluessel) {
 // Beitreten: lokale Reise aus dem Server-Stand anlegen. ichPersonId: gewählte Person, oder neuName für eine neue Person.
 async function trittBei(schluessel, geteilt, { ichPersonId = null, neuName = '' } = {}) {
   const id = uid();
-  const r = pruefeReise({ id, ...kopie({ info: geteilt.reise.info, personen: geteilt.reise.personen, abschnitte: geteilt.reise.abschnitte, sachen: geteilt.reise.sachen }) });
+  const r = pruefeReise({ id, ...kopie({ info: geteilt.reise.info, personen: geteilt.reise.personen, abschnitte: geteilt.reise.abschnitte, sachen: geteilt.reise.sachen, aufgaben: geteilt.reise.aufgaben }) });
   REISEN.set(id, r);
   const sy = { stand: { schluessel, version: geteilt.version, serverHash: textHash(kanonisch(geteilt.doc)), uhr: 0, zuletzt: Date.now() },
     doc: kopie(geteilt.doc), laeuft: false, nochmal: false, zeitgeber: null, fehler: '', online: true };

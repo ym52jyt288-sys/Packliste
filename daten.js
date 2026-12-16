@@ -4,7 +4,7 @@
 'use strict';
 
 // Versionsnummer, unten in den Einstellungen sichtbar. Bei jeder Änderung erhöhen – zusammen mit VERSION in sw.js.
-const APP_VERSION = 3;
+const APP_VERSION = 4;
 
 /* ============================================================
    Hilfsfunktionen
@@ -45,7 +45,7 @@ function sichere(schluessel, wert) {
 
 const KAT_IDS = KATEGORIEN.map(k => k.id);
 const KAT = Object.fromEntries(KATEGORIEN.map(k => [k.id, k]));
-const SAMMLUNGEN = ['info', 'personen', 'abschnitte', 'sachen'];
+const SAMMLUNGEN = ['info', 'personen', 'abschnitte', 'sachen', 'aufgaben'];
 const FARBEN = ['#2f6fb0', '#d0743c', '#2e9d6f', '#9b59b6', '#c94f6d', '#b8932a', '#3a9fb0', '#7a7f87'];
 const BEWERTUNGEN = { gebraucht: 'gebraucht', kaum: 'kaum gebraucht', nie: 'nie gebraucht' };
 
@@ -80,7 +80,7 @@ function katReihenfolge(liste) {
 function pruefeReise(r) {
   r.info = r.info && typeof r.info === 'object' ? r.info : {};
   if (typeof r.info.name !== 'string') r.info.name = r.info.name ? String(r.info.name) : 'Reise';
-  for (const name of ['personen', 'abschnitte', 'sachen']) if (!Array.isArray(r[name])) r[name] = [];
+  for (const name of ['personen', 'abschnitte', 'sachen', 'aufgaben']) if (!Array.isArray(r[name])) r[name] = [];
   r.personen.forEach((p, i) => { if (typeof p.reihenfolge !== 'number') p.reihenfolge = i; if (!p.farbe) p.farbe = FARBEN[i % FARBEN.length]; });
   r.abschnitte.forEach((a, i) => { if (typeof a.reihenfolge !== 'number') a.reihenfolge = i; });
   r.sachen.forEach((s, i) => {
@@ -97,7 +97,7 @@ const sichereEinstellungen = () => sichere('einstellungen', S.einstellungen);
 const sichereIch = () => sichere('ich', S.ich);
 
 function sichereReise(r, { ohneSync = false } = {}) {
-  sichere('reise.' + r.id, { info: r.info, personen: r.personen, abschnitte: r.abschnitte, sachen: r.sachen });
+  sichere('reise.' + r.id, { info: r.info, personen: r.personen, abschnitte: r.abschnitte, sachen: r.sachen, aufgaben: r.aufgaben });
   vergiss();
   if (SYNC_BEREIT && !ohneSync && typeof syncGeaendert === 'function') syncGeaendert(r);
 }
@@ -728,7 +728,7 @@ function sicherungsDaten() {
     app: 'packliste', version: 1, exportiert: new Date().toISOString(), ich: { name: S.ich.name },
     einstellungen: S.einstellungen, korrekturen: S.korrekturen,
     reisen: S.reisen.map(e => { const r = REISEN.get(e.id); return r && { id: e.id, schluessel: e.schluessel || null, ich: e.ich || null,
-      info: r.info, personen: r.personen, abschnitte: r.abschnitte, sachen: r.sachen }; }).filter(Boolean),
+      info: r.info, personen: r.personen, abschnitte: r.abschnitte, sachen: r.sachen, aufgaben: r.aufgaben }; }).filter(Boolean),
   };
 }
 
@@ -740,7 +740,7 @@ function sicherungEinspielen(d) {
   let n = 0;
   for (const x of d.reisen) {
     if (!x || !x.id || !x.info) continue;
-    const r = pruefeReise({ id: x.id, info: x.info, personen: x.personen, abschnitte: x.abschnitte, sachen: x.sachen });
+    const r = pruefeReise({ id: x.id, info: x.info, personen: x.personen, abschnitte: x.abschnitte, sachen: x.sachen, aufgaben: x.aufgaben });
     REISEN.set(r.id, r);
     const e = reiseEintrag(r.id);
     if (e) { e.schluessel = e.schluessel || x.schluessel || null; e.ich = e.ich || x.ich || null; }

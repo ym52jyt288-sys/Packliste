@@ -379,6 +379,27 @@ Ausrüstung-Wanderung
     UI.person = 'alle'; render();
     eintragen('Kartenspiel');
     pruefe('Eintippen unter „Alle“: unverteilt', r.sachen.at(-1).person, null);
+    $('[data-akt="aktivitaet"]').click();
+    $('[data-aktivitaet="Fahrradfahren"]').click();
+    $('[data-key="fahrradtrikot"]').click();
+    $('#uFertig').click();
+    pruefe('Aktivität übernimmt genau die gewählten Sachen', r.sachen.slice(-2).map(s => s.name).sort(), ['Fahrradhandschuhe', 'Fahrradhelm']);
+    await new Promise(ok => setTimeout(ok, 250));
+    $('[data-akt="aktivitaet"]').click();
+    $('[data-aktivitaet="Fahrradfahren"]').click();
+    pruefe('Erneute Auswahl schlägt nur fehlende Sachen vor', $$('[data-key]').map(el => el.dataset.key), ['fahrradtrikot']);
+    $$('.hinterlegt').forEach(schliesseBlatt);
+    $('[data-akt="aufgaben"]').click();
+    $('[data-akt="aufgabeNeu"]').click();
+    $('#fText').value = 'Tickets buchen';
+    $('#fText').dispatchEvent(new Event('input'));
+    $('#fOk').click();
+    await new Promise(ok => setTimeout(ok, 250));
+    $('[data-akt="aufgabeHaken"]').click();
+    pruefe('Aufgabe abgehakt', r.aufgaben.map(a => [a.name, a.erledigt]), [['Tickets buchen', true]]);
+    pruefe('Aufgabe in Reisesicherung enthalten', sicherungsDaten().reisen.find(x => x.id === r.id).aufgaben, r.aufgaben);
+    $('[data-akt="aufgabeWeg"]').click();
+    pruefe('Aufgabe gelöscht', r.aufgaben.length, 0);
     UI.seite = 'start'; UI.reiseId = null;
   }
   sauber();

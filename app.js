@@ -95,7 +95,7 @@ const versteckeToast = () => { clearTimeout(toastTimer); $('#toast').classList.r
 function oeffneReise(id, { person = null, verlauf = true } = {}) {
   if (!REISEN.has(id)) return;
   versteckeToast();
-  UI.seite = 'reise'; UI.reiseId = id; UI.person = person; UI.auswerten = false; UI.geoeffnet = null;
+  UI.seite = 'reise'; UI.reiseId = id; UI.aufgabenOffen = false; UI.person = person; UI.auswerten = false; UI.geoeffnet = null;
   S.einstellungen.zuletzt = id; sichereEinstellungen();
   if (verlauf && !(history.state && history.state.reise === id)) history.pushState({ reise: id }, '');
   render();
@@ -299,7 +299,16 @@ function renderReise(r) {
   const ausblenden = S.einstellungen.gepacktAusblenden && !UI.auswerten;
   const mitPerson = UI.person === 'alle' && r.personen.length > 1;
   const st = reiseStatus(r);
-  let html = '';
+  let html = UI.auswerten ? '' : `<div class="werkzeuge">
+    <button type="button" class="knopf-klein akzent" data-akt="aktivitaet">+ Aktivität</button>
+    <button type="button" class="knopf-klein" data-akt="aufgaben" aria-expanded="${!!UI.aufgabenOffen}">To-do-Liste${r.aufgaben.length ? ` · ${r.aufgaben.filter(a => a.erledigt).length}/${r.aufgaben.length}` : ''}</button></div>`;
+  if (UI.aufgabenOffen && !UI.auswerten) {
+    html += `<ul class="auswahl-liste">${r.aufgaben.map(a => `<li class="${a.erledigt ? 'aus' : ''}">
+      <label><input type="checkbox" data-akt="aufgabeHaken" data-id="${esc(a.id)}"${a.erledigt ? ' checked' : ''}>
+      <span class="a-name">${esc(a.name)}</span></label>
+      <button type="button" class="icon-btn" data-akt="aufgabeWeg" data-id="${esc(a.id)}" aria-label="${esc(a.name)} löschen">${ICON.papierkorb}</button></li>`).join('')}</ul>
+      <button type="button" class="knopf-klein akzent" data-akt="aufgabeNeu">+ Aufgabe hinzufügen</button>`;
+  }
 
   if (r.sachen.length) {
     html += `<div class="werkzeuge">${r.abschnitte.length ? `<div class="segment klein" role="tablist">
@@ -590,6 +599,21 @@ function beiKlick(e) {
     case 'einladungOeffnen': return oeffneEinladungEinfuegen();
     case 'hinweisWeg': sichere('hinweisWeg', true); return render();
     case 'einladen': return oeffneEinladen(r);
+    case 'aktivitaet': return oeffneAktivitaeten(r);
+    case 'aufgaben': UI.aufgabenOffen = !UI.aufgabenOffen; return render();
+    case 'aufgabeNeu': return neueAufgabe(r);
+    case 'aufgabeHaken': {
+      const a = r.aufgaben.find(a => a.id === el.dataset.id);
+      if (a) a.erledigt = el.checked;
+      sichereReise(r); return render();
+    }
+    case 'aufgabeWeg': {
+      const a = r.aufgaben.find(a => a.id === el.dataset.id);
+      if (!a) return;
+      r.aufgaben = r.aufgaben.filter(x => x !== a);
+      sichereReise(r); render();
+      return zeigeToast('Aufgabe gelöscht', 'Rückgängig', () => { r.aufgaben.push(a); sichereReise(r); render(); });
+    }
     case 'menue': return oeffneMenue(r);
     case 'person': UI.person = el.dataset.person; UI.geoeffnet = null; render(); return scrollTo(0, 0);
     case 'ansicht': S.einstellungen.ansicht = el.dataset.wert; sichereEinstellungen(); return render();
@@ -1089,7 +1113,39 @@ function oeffneNeueReise() {
 }
 
 // Gemeinsames Blatt: Kandidaten auswählen (neue Reise oder Ergänzen einer bestehenden)
-function oeffneUebernahme(kandidaten, { personen = [], knopf = 'Übernehmen', fertig }) {
+async function neueAufgabe(r) {
+  const name = await frageText('Aufgabe hinzufügen', { platzhalter: 'z. B. Bahnfahrkarte buchen', knopf: 'Hinzufügen' });
+  if (!name || aktuelleReise() !== r) return;
+  r.aufgaben.push({ id: uid(), name, erledigt: false });
+  sichereReise(r);
+  render();
+}
+
+const AKTIVITAETEN = {
+  Fahrradfahren: ['Fahrradhelm', 'Fahrradhandschuhe', 'Fahrradtrikot'],
+  Wandern: ['Wanderschuhe', 'Wanderstöcke', 'Trinkflasche', 'Tagesrucksack'],
+  Schwimmen: ['Badekleidung', 'Schwimmbrille', 'Badetuch'],
+  Camping: ['Zelt', 'Schlafsack', 'Isomatte', 'Stirnlampe'],
+};
+
+function oeffneAktivitaeten(r) {
+  const b = oeffneBlatt(`${blattKopf('Aktivität wählen')}${Object.entries(AKTIVITAETEN).map(([name, sachen]) =>
+    `<button type="button" class="zeile-wahl" data-aktivitaet="${esc(name)}"><span class="zw-text">${esc(name)}<small>${esc(sachen.join(', '))}</small></span></button>`).join('')}`);
+  b.addEventListener('click', e => {
+    const name = e.target.closest('[data-aktivitaet]')?.dataset.aktivitaet;
+    if (!name || b._zu) return;
+    const person = zielPerson(r);
+    const fehlt = item => !r.sachen.some(s => s.person === person && kompakt(s.name) === kompakt(item));
+    const kandidaten = AKTIVITAETEN[name].filter(fehlt).map(item => ({ name: item, key: norm(item), verlauf: [] }));
+    if (!kandidaten.length) return zeigeToast('Alle Vorschläge stehen schon auf der Packliste');
+    oeffneUebernahme(kandidaten, { titel: name, knopf: 'Hinzufügen', fertig: auswahl => {
+      schliesseBlatt(b);
+      if (aktuelleReise() === r) eintragen(auswahl.map(k => k.name).join(', '));
+    } });
+  });
+}
+
+function oeffneUebernahme(kandidaten, { titel = 'Übernehmen', personen = [], knopf = 'Übernehmen', fertig }) {
   if (!kandidaten.length) return zeigeToast('Nichts zu übernehmen');
   const U = { nieWeg: true, art: kandidaten.some(k => k.abschnitt) ? 'abschnitte' : 'kategorien', aus: new Set(kandidaten.filter(k => k.nie).map(k => k.key)) };
   const mehrere = personen.length > 1;
@@ -1109,7 +1165,7 @@ function oeffneUebernahme(kandidaten, { personen = [], knopf = 'Übernehmen', fe
   const anzahl = () => kandidaten.filter(k => !U.aus.has(k.key)).length;
   const zeige = () => {
     const pos = blatt.scrollTop;
-    blatt.innerHTML = `${blattKopf('Übernehmen', { links: 'Zurück' })}
+    blatt.innerHTML = `${blattKopf(titel, { links: 'Zurück' })}
       <h2 class="seiten-titel">Was soll mit?</h2>
       <p class="unter-titel" id="uZahl">${anzahl()} von ${kandidaten.length} ausgewählt</p>
       ${nie ? `<label class="schalter"><span>Nie Gebrauchtes weglassen<small>${mehrzahl(nie, 'Sache wurde', 'Sachen wurden')} zuletzt nicht gebraucht</small></span><input type="checkbox" id="uNie"${U.nieWeg ? ' checked' : ''}></label>` : ''}
