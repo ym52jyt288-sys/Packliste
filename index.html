@@ -119,6 +119,9 @@
   /* Liste */
   main { padding: 0 16px; }
   .werkzeuge { display: flex; align-items: center; gap: 10px; padding: 12px 0 0; }
+  .aufgaben-leiste { flex-wrap: wrap; }
+  .aufgaben.offen { color: var(--danger); background: var(--danger-weich); font-weight: 600; }
+  .aufgaben.fertig { color: var(--ok); background: var(--ok-weich); }
   .werkzeuge .segment { flex: 1; max-width: 300px; }
   .werkzeuge .rechts { margin-left: auto; }
   .knopf-klein { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 10px; border-radius: 8px; font-size: 14px; color: var(--muted); }

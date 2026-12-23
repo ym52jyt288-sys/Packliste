@@ -421,11 +421,17 @@ Ausrüstung-Wanderung
     $('#fText').dispatchEvent(new Event('input'));
     $('#fOk').click();
     await new Promise(ok => setTimeout(ok, 250));
+    const aufgabenKnopf = () => $('[data-akt="aufgaben"]');
+    aufgabenKnopf().click();
+    pruefe('Offene Aufgabe eingeklappt sichtbar', aufgabenKnopf().textContent, 'To-do-Liste · 1 offen');
+    aufgabenKnopf().click();
     $('[data-akt="aufgabeHaken"]').click();
+    pruefe('Liste vollständig erledigt', aufgabenKnopf().classList.contains('fertig'), true);
     pruefe('Aufgabe abgehakt', r.aufgaben.map(a => [a.name, a.erledigt]), [['Tickets buchen', true]]);
     pruefe('Aufgabe in Reisesicherung enthalten', sicherungsDaten().reisen.find(x => x.id === r.id).aufgaben, r.aufgaben);
     $('[data-akt="aufgabeWeg"]').click();
     pruefe('Aufgabe gelöscht', r.aufgaben.length, 0);
+    pruefe('Leere Liste ohne Status', aufgabenKnopf().textContent, 'To-do-Liste');
     UI.seite = 'start'; UI.reiseId = null;
   }
   sauber();

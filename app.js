@@ -299,9 +299,11 @@ function renderReise(r) {
   const ausblenden = S.einstellungen.gepacktAusblenden && !UI.auswerten;
   const mitPerson = UI.person === 'alle' && r.personen.length > 1;
   const st = reiseStatus(r);
-  let html = UI.auswerten ? '' : `<div class="werkzeuge">
+  const offeneAufgaben = r.aufgaben.filter(a => !a.erledigt).length;
+  const aufgabenStatus = offeneAufgaben ? 'offen' : r.aufgaben.length ? 'fertig' : '';
+  let html = UI.auswerten ? '' : `<div class="werkzeuge aufgaben-leiste">
     <button type="button" class="knopf-klein akzent" data-akt="aktivitaet">+ Aktivität</button>
-    <button type="button" class="knopf-klein" data-akt="aufgaben" aria-expanded="${!!UI.aufgabenOffen}">To-do-Liste${r.aufgaben.length ? ` · ${r.aufgaben.filter(a => a.erledigt).length}/${r.aufgaben.length}` : ''}</button></div>`;
+    <button type="button" class="knopf-klein rechts aufgaben ${aufgabenStatus}" data-akt="aufgaben" aria-expanded="${!!UI.aufgabenOffen}">To-do-Liste${offeneAufgaben ? ` · ${offeneAufgaben} offen` : r.aufgaben.length ? ' ✓ Erledigt' : ''}</button></div>`;
   if (UI.aufgabenOffen && !UI.auswerten) {
     html += `<ul class="auswahl-liste">${r.aufgaben.map(a => `<li class="${a.erledigt ? 'aus' : ''}">
       <label><input type="checkbox" data-akt="aufgabeHaken" data-id="${esc(a.id)}"${a.erledigt ? ' checked' : ''}>
